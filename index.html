@@ -25537,13 +25537,16 @@ function wyStrongKeyPart() {
   };
   function creditCardHtml() {
     var c = +MEM.credit || 0, rs = creditReserved(), n = +MEM.refCount || 0, earned = +MEM.refEarned || 0;
-    if (!c && !n) return '';
+    if (!c && !n && !(PROMO.refReward > 0 || PROMO.refPct > 0)) return '';
+    var me = (authInfo() || {}).mobile || '';
+    var share = 'https://wa.me/?text=' + encodeURIComponent('ಶಾಲಾ ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆ (FA, SA, ಘಟಕ, NMMS) ಉತ್ತರ ಪತ್ರಿಕೆ ಮತ್ತು ನೀಲನಕ್ಷೆಯೊಂದಿಗೆ ಒಂದೇ ಕ್ಲಿಕ್‌ನಲ್ಲಿ: ' + location.origin + location.pathname + (PROMO.refPct > 0 ? '\nಖರೀದಿಸುವಾಗ ನನ್ನ ಸಂಖ್ಯೆ ' + me + ' ಹಾಕಿದರೆ ' + PROMO.refPct + '% ಕಡಿತ.' : ''));
     return '<div style="margin:12px 0;padding:14px 16px;border-radius:18px;border:2px solid #f59e0b;background:linear-gradient(135deg,#fffbeb,#fee2e2);color:#7c2d12">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
         '<div><div style="font-size:12px;font-weight:800">🎁 ನಿಮ್ಮ ಬಹುಮಾನ (ಸ್ನೇಹಿತರ ಶಿಫಾರಸಿನಿಂದ)</div>' +
         '<div style="font-size:30px;font-weight:900;line-height:1.1;color:#b91c1c">' + rupee(c) + '</div></div>' +
-        (c ? '<button type="button" onclick="wyOpenCart()" style="padding:8px 14px;border-radius:12px;background:#b91c1c;color:#fff;font-weight:900;font-size:12px">ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆ ಖರೀದಿಗೆ ಬಳಸಿ →</button>' : '') +
+        (c ? '<button type="button" onclick="wyOpenCart()" style="padding:8px 14px;border-radius:12px;background:#b91c1c;color:#fff;font-weight:900;font-size:12px">ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆ ಖರೀದಿಗೆ ಬಳಸಿ →</button>' : '<a target="_blank" rel="noopener" href="' + share + '" style="padding:8px 14px;border-radius:12px;background:#16a34a;color:#fff;font-weight:900;font-size:12px;text-decoration:none">WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ</a>') +
       '</div>' +
+      (!c && !n ? '<div style="margin-top:6px;font-size:12px;font-weight:800">ಇನ್ನೂ ಯಾರೂ ನಿಮ್ಮ ಸಂಖ್ಯೆ ಬಳಸಿಲ್ಲ. ನಿಮ್ಮ ಸ್ನೇಹಿತ ಶಿಕ್ಷಕರು ಮೊದಲ ಖರೀದಿಯಲ್ಲಿ ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ <b>' + esc(me) + '</b> ಹಾಕಿದರೆ ಅವರಿಗೆ ' + PROMO.refPct + '% ಕಡಿತ' + (PROMO.refReward > 0 ? ', ನಿಮಗೆ ' + rupee(PROMO.refReward) + ' ಬಹುಮಾನ' : '') + ' ಸಿಗುತ್ತದೆ.</div>' : '') +
       '<div style="margin-top:6px;font-size:11px;font-weight:700">ಈ ಮೊತ್ತವನ್ನು ಹಣವಾಗಿ ತೆಗೆದುಕೊಳ್ಳಲು ಬರುವುದಿಲ್ಲ. ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆ ಪ್ಯಾಕ್ ಖರೀದಿಸುವಾಗ ಕಾರ್ಟ್‌ನಲ್ಲಿ ತಾನಾಗಿ ಕಡಿತವಾಗುತ್ತದೆ.' +
         (rs ? ' <b>' + rupee(rs) + ' ಬಾಕಿ ಇರುವ ಆರ್ಡರ್‌ನಲ್ಲಿ ಬಳಸಲಾಗಿದೆ.</b>' : '') + '</div>' +
       (n ? '<div style="margin-top:4px;font-size:11px;font-weight:800">🤝 ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಿಂದ <b>' + n + '</b> ಶಿಕ್ಷಕರು ಖರೀದಿಸಿದ್ದಾರೆ · ಒಟ್ಟು ಗಳಿಕೆ <b>' + rupee(earned) + '</b></div>' : '') +

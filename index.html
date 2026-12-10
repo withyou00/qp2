@@ -24764,7 +24764,7 @@ function wyStrongKeyPart() {
   window.wyPackLabel = packLabel;
 
   // ---------- ಸದಸ್ಯರ ಲಾಗಿನ್ (Firebase Auth, ಮೊಬೈಲ್@withyouqp.in) ----------
-  var MEM = { profile: null, packs: {}, trial: 0, orders: [], loaded: false, credit: 0 };
+  var MEM = { profile: null, packs: {}, trial: 0, orders: [], loaded: false, credit: 0, refCount: 0, refEarned: 0 };
   // ---------- 🎟️ ಕೂಪನ್ / ಸ್ನೇಹಿತರ ಶಿಫಾರಸು / ಬಹುಮಾನ (/config/promo) ----------
   var PROMO = { coupons: {}, refPct: 10, refReward: 50, mitraUrl: 'https://withyou00.github.io/mitra/', mitraCode: '', mitraPct: 0 };
   function applyPromo(p) {
@@ -24789,6 +24789,9 @@ function wyStrongKeyPart() {
   function firstOrder() { return !Object.keys(MEM.packs || {}).length && !MEM.orders.some(function (o) { return o.status !== 'rejected'; }); }
   var CX_KEY = 'wy_cart_extra';
   function cartX() { return lsGet(CX_KEY, {}) || {}; }
+  // ಬಾಕಿ ಆರ್ಡರ್‌ಗಳಲ್ಲಿ ಈಗಾಗಲೇ ಬಳಸಿದ ಬಹುಮಾನ (ಅನುಮೋದನೆಯವರೆಗೆ ಕಾದಿರಿಸಿದ್ದು) — ಮತ್ತೆ ಬಳಸಲು ಬಿಡುವುದಿಲ್ಲ
+  function creditReserved() { return (MEM.orders || []).filter(function (o) { return o.status === 'pending'; }).reduce(function (a, o) { return a + (+o.creditUsed || 0); }, 0); }
+  function creditAvail() { return Math.max(0, (+MEM.credit || 0) - creditReserved()); }
   function cartCalc(l) {
     var x = cartX(), sub = cartTotal(l), auto = publicOffer();
     var code = String(x.coupon || '').toUpperCase() || (auto ? auto.code : '');
@@ -24797,7 +24800,7 @@ function wyStrongKeyPart() {
     var me = (authInfo() || {}).mobile;
     var refOk = !!x.ref && /^[6-9]\d{9}$/.test(x.ref) && x.ref !== me && firstOrder() && PROMO.refPct > 0;
     var refOff = refOk ? Math.round((sub - couponOff) * PROMO.refPct / 100) : 0;
-    var creditUsed = Math.max(0, Math.min(+MEM.credit || 0, sub - couponOff - refOff));
+    var creditUsed = Math.max(0, Math.min(creditAvail(), sub - couponOff - refOff));
     return { sub: sub, pct: cp ? +cp.pct || 0 : 0, coupon: cp ? code : '', auto: !x.coupon && !!cp, couponBad: !!x.coupon && !cp, couponOff: couponOff,
       ref: refOk ? x.ref : '', refBad: !!x.ref && !refOk, refOff: refOff, creditUsed: creditUsed, total: Math.max(0, sub - couponOff - refOff - creditUsed) };
   }
@@ -24859,7 +24862,7 @@ function wyStrongKeyPart() {
     var m = a.mobile;
     var rec = await db('GET', '/members/' + m);
     rec = rec || {};
-    MEM.profile = rec.profile || null; MEM.packs = rec.packs || {}; MEM.trial = +rec.trial || 0; MEM.credit = +rec.credit || 0;
+    MEM.profile = rec.profile || null; MEM.packs = rec.packs || {}; MEM.trial = +rec.trial || 0; MEM.credit = +rec.credit || 0; MEM.refCount = +rec.refCount || 0; MEM.refEarned = +rec.refEarned || 0;
     loadPromo();
     try { var o = await db('GET', '/orders/' + m); MEM.orders = Object.keys(o || {}).map(function (id) { return Object.assign({ id: id }, o[id]); }); } catch (e) { MEM.orders = []; }
     MEM.loaded = true;
@@ -25532,6 +25535,20 @@ function wyStrongKeyPart() {
     var w = $('wy-store-modal');
     if (w) w.querySelectorAll('[data-add]').forEach(function (b) { b.addEventListener('click', function () { setTimeout(function () { openCart(); }, 50); }); });
   };
+  function creditCardHtml() {
+    var c = +MEM.credit || 0, rs = creditReserved(), n = +MEM.refCount || 0, earned = +MEM.refEarned || 0;
+    if (!c && !n) return '';
+    return '<div style="margin:12px 0;padding:14px 16px;border-radius:18px;border:2px solid #f59e0b;background:linear-gradient(135deg,#fffbeb,#fee2e2);color:#7c2d12">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+        '<div><div style="font-size:12px;font-weight:800">🎁 ನಿಮ್ಮ ಬಹುಮಾನ (ಸ್ನೇಹಿತರ ಶಿಫಾರಸಿನಿಂದ)</div>' +
+        '<div style="font-size:30px;font-weight:900;line-height:1.1;color:#b91c1c">' + rupee(c) + '</div></div>' +
+        (c ? '<button type="button" onclick="wyOpenCart()" style="padding:8px 14px;border-radius:12px;background:#b91c1c;color:#fff;font-weight:900;font-size:12px">ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆ ಖರೀದಿಗೆ ಬಳಸಿ →</button>' : '') +
+      '</div>' +
+      '<div style="margin-top:6px;font-size:11px;font-weight:700">ಈ ಮೊತ್ತವನ್ನು ಹಣವಾಗಿ ತೆಗೆದುಕೊಳ್ಳಲು ಬರುವುದಿಲ್ಲ. ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆ ಪ್ಯಾಕ್ ಖರೀದಿಸುವಾಗ ಕಾರ್ಟ್‌ನಲ್ಲಿ ತಾನಾಗಿ ಕಡಿತವಾಗುತ್ತದೆ.' +
+        (rs ? ' <b>' + rupee(rs) + ' ಬಾಕಿ ಇರುವ ಆರ್ಡರ್‌ನಲ್ಲಿ ಬಳಸಲಾಗಿದೆ.</b>' : '') + '</div>' +
+      (n ? '<div style="margin-top:4px;font-size:11px;font-weight:800">🤝 ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಿಂದ <b>' + n + '</b> ಶಿಕ್ಷಕರು ಖರೀದಿಸಿದ್ದಾರೆ · ಒಟ್ಟು ಗಳಿಕೆ <b>' + rupee(earned) + '</b></div>' : '') +
+    '</div>';
+  }
   function renderMemberDashboard() {
     var v = $('view-dashboard'); if (!v || !isMember()) return false;
     var p = MEM.profile || {}, act = activePacks(), pend = MEM.orders.filter(function (o) { return o.status === 'pending'; });
@@ -25540,7 +25557,6 @@ function wyStrongKeyPart() {
     var notes = [];
     if (trialLeft()) notes.push('🎁 <b>' + trialLeft() + ' ಉಚಿತ ಪ್ರಯೋಗ ಪತ್ರಿಕೆ ಬಾಕಿ</b> (SAMPLE ಗುರುತಿನೊಂದಿಗೆ)');
     if (pend.length) notes.push('⏳ <b>' + pend.length + ' ಆರ್ಡರ್ ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ</b> — ತೆರೆದ ತಕ್ಷಣ ಇಲ್ಲಿ ಕಾಣುತ್ತದೆ');
-    if (+MEM.credit) notes.push('🎁 <b>ನಿಮ್ಮ ಬಹುಮಾನ ' + rupee(MEM.credit) + '</b> — ಮುಂದಿನ ಖರೀದಿಯಲ್ಲಿ ತಾನಾಗಿ ಕಡಿತವಾಗುತ್ತದೆ');
     var offer = publicOffer();
     var me = authInfo().mobile, paid = act.length > 0;
     var shareTxt = 'ಶಾಲಾ ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆ (FA, SA, ಘಟಕ, NMMS) ಉತ್ತರ ಪತ್ರಿಕೆ ಮತ್ತು ನೀಲನಕ್ಷೆಯೊಂದಿಗೆ ಒಂದೇ ಕ್ಲಿಕ್‌ನಲ್ಲಿ: ' + location.origin + location.pathname + (PROMO.refPct > 0 ? '\nಖರೀದಿಸುವಾಗ ನನ್ನ ಸಂಖ್ಯೆ ' + me + ' ಹಾಕಿದರೆ ' + PROMO.refPct + '% ಕಡಿತ.' : '');
@@ -25558,7 +25574,8 @@ function wyStrongKeyPart() {
     ];
     v.innerHTML = '<div class="m-view" id="wy-member-dash">' +
       '<div class="m-welcome"><p>ನಮಸ್ಕಾರ, ' + esc(p.name) + '</p><h2>' + esc(p.school || 'With You QP') + '</h2>' +
-        '<div class="meta"><span>📱 ' + esc(authInfo().mobile) + '</span>' + (p.schoolEn ? '<span>' + esc(p.schoolEn) + '</span>' : '') + '<span>ಶೈಕ್ಷಣಿಕ ವರ್ಷ 2026-27</span></div></div>' +
+        '<div class="meta"><span>📱 ' + esc(authInfo().mobile) + '</span>' + (p.schoolEn ? '<span>' + esc(p.schoolEn) + '</span>' : '') + '<span>ಶೈಕ್ಷಣಿಕ ವರ್ಷ 2026-27</span>' + (+MEM.credit ? '<span>🎁 ಬಹುಮಾನ ' + rupee(MEM.credit) + '</span>' : '') + '</div></div>' +
+      creditCardHtml() +
       renewCardHtml() +
       (!act.length && !pend.length ? buyGuideHtml() : '') +
       (offer ? '<div class="m-offer">🎉 <b>ಆಫರ್: ಎಲ್ಲಾ ಖರೀದಿಗಳಿಗೆ ' + offer.pct + '% ಕಡಿತ</b>' + (offer.until ? ' · ' + dmy(offer.until) + ' ರವರೆಗೆ ಮಾತ್ರ' : '') + ' · ಕೋಡ್ <code class="m-code">' + esc(offer.code) + '</code> (ಕಾರ್ಟ್‌ನಲ್ಲಿ ತಾನಾಗಿಯೇ ಅನ್ವಯವಾಗುತ್ತದೆ)</div>' : '') +
@@ -26393,6 +26410,8 @@ function wyStrongKeyPart() {
           if (o.ref && o.ref !== mob && ADM.members[o.ref] && PROMO.refReward > 0) {
             var rc = (+ADM.members[o.ref].credit || 0) + PROMO.refReward;
             await adminSend('PUT', '/members/' + o.ref + '/credit', rc); ADM.members[o.ref].credit = rc;
+            var rn = (+ADM.members[o.ref].refCount || 0) + 1, re = (+ADM.members[o.ref].refEarned || 0) + PROMO.refReward;
+            try { await adminSend('PUT', '/members/' + o.ref + '/refCount', rn); await adminSend('PUT', '/members/' + o.ref + '/refEarned', re); ADM.members[o.ref].refCount = rn; ADM.members[o.ref].refEarned = re; } catch (e2) {}
             toast('🎁 ' + o.ref + ' ಅವರಿಗೆ ' + rupee(PROMO.refReward) + ' ಬಹುಮಾನ ಸೇರಿಸಲಾಗಿದೆ');
           }
         } catch (e) { toast('ಬಹುಮಾನ ಲೆಕ್ಕ ಉಳಿಸಲಾಗಲಿಲ್ಲ: ' + errMsg(e), true); }

@@ -287,6 +287,25 @@
           </div>
 
           <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ಬಹು ಆಯ್ಕೆ (MCQ) ಉತ್ತರಿಸುವ ವಿಧಾನ</label>
+            <select id="cfg-mcq-answer-style" class="w-full px-3 py-2 bg-emerald-50 border border-emerald-300 rounded-xl text-xs font-bold text-emerald-950">
+              <option value="line" selected>✍️ ಉತ್ತರ ಬರೆಯುವ ಗೆರೆ (Answer Line)</option>
+              <option value="tick">☑️ ಸರಿ ಆಯ್ಕೆಗೆ ಟಿಕ್ ಮಾರ್ಕ್ (✓) — ಗೆರೆ ಬೇಡ</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ಪುಟಗಳ ಸಂಖ್ಯೆ (Print)</label>
+            <select id="cfg-page-fit" class="w-full px-3 py-2 bg-sky-50 border border-sky-300 rounded-xl text-xs font-bold text-sky-950">
+              <option value="normal" selected>📄 ಸಾಮಾನ್ಯ (ಈಗಿರುವಂತೆ)</option>
+              <option value="compact">📏 ಕಡಿಮೆ ಅಂತರ (Compact)</option>
+              <option value="fit2">2️⃣ 2 ಪುಟಗಳಲ್ಲಿ ಬರುವಂತೆ ಹೊಂದಿಸಿ</option>
+              <option value="fit1">1️⃣ 1 ಪುಟದಲ್ಲಿ ಬರುವಂತೆ ಹೊಂದಿಸಿ</option>
+              <option value="fit3">3️⃣ 3 ಪುಟಗಳಲ್ಲಿ ಬರುವಂತೆ ಹೊಂದಿಸಿ</option>
+            </select>
+          </div>
+
+          <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">ಪರೀಕ್ಷಾ ವಿಧಾನ</label>
             <select id="cfg-exam-type" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold">
               <option value="LBA (ಘಟಕ ಪರೀಕ್ಷೆ)">LBA (ಘಟಕ ಪರೀಕ್ಷೆ / Unit Test)</option>
@@ -24603,7 +24622,12 @@ function wyStrongKeyPart() {
 
   function refreshAll() {
     if (applyClassRestriction()) { try { window.updateSubjectOptionsForClass(); } catch (e) {} }
-    if (applyMediumRestriction()) { try { window.handleMediumOrClassChange(); } catch (e) {} }
+    if (applyMediumRestriction()) {
+      // ಮಾಧ್ಯಮ ತಾನಾಗಿ ಬದಲಾದರೆ change ಘಟನೆ ಕಳುಹಿಸು → ಪಾಠಗಳು, ಖರೀದಿ ಸೂಚನೆ, ಸರಳ ಜನರೇಟರ್ ಎಲ್ಲವೂ ಹೊಸ ಮಾಧ್ಯಮಕ್ಕೆ
+      var mdSel = document.getElementById('cfg-medium');
+      if (mdSel) mdSel.dispatchEvent(new Event('change', { bubbles: true }));
+      else { try { window.handleMediumOrClassChange(); } catch (e) {} }
+    }
     try { if (window.wySyncSchoolEnBox) window.wySyncSchoolEnBox(); } catch (e) {}
     applySessionSchoolEn(false);
   }
@@ -24763,6 +24787,40 @@ function wyStrongKeyPart() {
   function packLabel(k) { return packTitle(k) + (packMedium(k) ? ' · ' + packMedium(k) : ''); }
   window.wyPackLabel = packLabel;
 
+  // ---------- 🌟 ಮೊಬೈಲ್-ಲಾಗಿನ್ ಸದಸ್ಯರಿಗೂ ವಿಷಯ ಪಟ್ಟಿಯಲ್ಲಿ NMMS (8ನೇ) + ಪ್ರವೇಶ ಪರೀಕ್ಷೆಗಳು (6ನೇ) ----------
+  // (ಹಳೆಯ ಕೋಡ್ ಇವನ್ನು ಶಾಲೆ / ಸ್ಪರ್ಧಾತ್ಮಕ Key ಖಾತೆಗಳಿಗೆ ಮಾತ್ರ ಸೇರಿಸುತ್ತಿತ್ತು → ಸ್ಪರ್ಧಾ ಕಾಂಬೋ ಕೊಟ್ಟರೂ ಕಾಣುತ್ತಿರಲಿಲ್ಲ)
+  // ಖರೀದಿಸದಿದ್ದರೆ ಎಂದಿನಂತೆ 🔒 ಸೂಚನೆ / ಉಚಿತ ಪ್ರಯೋಗ.
+  var NMMS_OPT = ['NMMS GMAT (ಪತ್ರಿಕೆ 1 - ಬೌದ್ಧಿಕ ಸಾಮರ್ಥ್ಯ)', 'NMMS SAT (ಪತ್ರಿಕೆ 2 - ಶೈಕ್ಷಣಿಕ ಸಾಮರ್ಥ್ಯ)'];
+  function addMemberCompetitiveSubjects() {
+    if (sessionStorage.getItem('wy_is_admin') === 'true') return;
+    var s = lsGet('wy_active_session', null);
+    if (!s || !s.isLoggedIn || !s.member) return;
+    var cl = $('cfg-class'), sb = $('cfg-subject'); if (!cl || !sb) return;
+    var g = parseInt(String(cl.value || '').replace(/\D/g, '')) || 0;
+    var want = (g === 8 ? NMMS_OPT.slice() : []).concat(exams().filter(function (e) { return (e.classes || []).indexOf(g) !== -1; }).map(function (e) { return e.name; }));
+    if (!want.length) return;
+    var cur = sb.value;
+    Array.from(sb.options).forEach(function (o) { if (!o.value) o.remove(); });   // "🔒 ವಿಷಯ ಲಭ್ಯವಿಲ್ಲ" ಸಂದೇಶ
+    want.forEach(function (v) {
+      if (Array.from(sb.options).some(function (o) { return o.value === v || (/NMMS/.test(v) && /NMMS/.test(o.value) && /GMAT/.test(o.value) === /GMAT/.test(v)); })) return;
+      var o = document.createElement('option');
+      o.value = v; o.textContent = '🌟 ' + v; o.className = 'font-black text-amber-900 bg-amber-50';
+      sb.appendChild(o);
+    });
+    if (cur && Array.from(sb.options).some(function (o) { return o.value === cur; })) sb.value = cur;
+    else if (sb.options.length && sb.selectedIndex < 0) sb.selectedIndex = 0;
+  }
+  (function () {
+    var prevSO = window.updateSubjectOptionsForClass;
+    if (typeof prevSO !== 'function') return;
+    window.updateSubjectOptionsForClass = function () {
+      var r = prevSO.apply(this, arguments);
+      try { addMemberCompetitiveSubjects(); } catch (e) {}
+      return r;
+    };
+    try { updateSubjectOptionsForClass = window.updateSubjectOptionsForClass; } catch (e) {}
+  })();
+
   // ---------- ಸದಸ್ಯರ ಲಾಗಿನ್ (Firebase Auth, ಮೊಬೈಲ್@withyouqp.in) ----------
   var MEM = { profile: null, packs: {}, trial: 0, orders: [], loaded: false, credit: 0, refCount: 0, refEarned: 0 };
   // ---------- 🎟️ ಕೂಪನ್ / ಸ್ನೇಹಿತರ ಶಿಫಾರಸು / ಬಹುಮಾನ (/config/promo) ----------
@@ -24879,8 +24937,10 @@ function wyStrongKeyPart() {
     // ಪ್ಯಾಕ್ ಹೆಸರಿನಿಂದಲೇ ಮಾಧ್ಯಮ (sub:/st:/cls:/stg:/sch:/all: + kn|en|bi) — ಪ್ರಶ್ನೆ ಬ್ಯಾಂಕ್ ಪಟ್ಟಿ ಲೋಡ್ ಆಗುವುದಕ್ಕೆ ಕಾಯಬೇಕಿಲ್ಲ
     activePacks().forEach(function (k) { var q = String(k).split(':'); if (['sub', 'st', 'cls', 'stg', 'sch', 'all'].indexOf(q[0]) !== -1 && LONG[q[1]] && fromPacks.indexOf(LONG[q[1]]) === -1) fromPacks.push(LONG[q[1]]); });
     if (!reg.length && !fromPacks.length) return null;
-    // ಪ್ಯಾಕ್‌ನ ಮಾಧ್ಯಮ ಮೊದಲು (ಉದಾ: ದ್ವಿಭಾಷಾ ಮಾತ್ರ ಖರೀದಿಸಿದವರಿಗೆ ದ್ವಿಭಾಷಾ ಆಯ್ಕೆಯಾಗಿ ಬರಲಿ)
-    fromPacks.forEach(add); reg.forEach(add);
+    // ಶಾಲಾ ವಿಷಯಗಳ ಪ್ಯಾಕ್ ಇದ್ದರೆ: ಆ ಪ್ಯಾಕ್‌ಗಳ ಮಾಧ್ಯಮ ಮಾತ್ರ (ನೋಂದಣಿಯಲ್ಲಿ ಆರಿಸಿದ ಮಾಧ್ಯಮ ಸೇರಿಸುವುದಿಲ್ಲ)
+    //   ಉದಾ: ನೋಂದಣಿಯಲ್ಲಿ ಕನ್ನಡ ಮಾಧ್ಯಮ, ಆದರೆ Admin ದ್ವಿಭಾಷಾ ಪ್ಯಾಕ್ ಮಾತ್ರ ಕೊಟ್ಟರೆ → ದ್ವಿಭಾಷಾ ಮಾತ್ರ.
+    // ಯಾವ ಶಾಲಾ ಪ್ಯಾಕ್ ಇಲ್ಲದಿದ್ದರೆ (ಹೊಸಬರು / NMMS ಮಾತ್ರ): ನೋಂದಣಿಯ ಮಾಧ್ಯಮ (ಉಚಿತ ಪ್ರಯೋಗಕ್ಕಾಗಿ)
+    if (fromPacks.length) fromPacks.forEach(add); else reg.forEach(add);
     return got.length ? got : null;
   }
   window.wyMemberMediums = function () { return memberMediums(MEM.profile || {}); };
@@ -29322,6 +29382,230 @@ function wyRobustParse(raw) {
   setTimeout(showEnBox, 1200);
 })();
 
+</script>
+
+<!-- =========================================================================
+     ☑️ MCQ ಟಿಕ್ ಮಾರ್ಕ್ ವಿಧಾನ + 📄 ಪುಟಗಳಿಗೆ ಹೊಂದಿಸುವಿಕೆ (Compact / 1-2-3 ಪುಟ)
+     • ಟಿಕ್: ಪ್ರತಿ ಆಯ್ಕೆಯ ಮುಂದೆ ☐ ಚೌಕ, MCQ ಕೆಳಗಿನ "ಉತ್ತರ : ____" ಗೆರೆ ತೆಗೆಯುತ್ತದೆ
+     • Compact: ಪ್ರಿಂಟ್ ಅಂಚಿನ ಖಾಲಿ ಜಾಗ 15mm → 9mm, ಪ್ರಶ್ನೆಗಳ ನಡುವಿನ ಅಂತರ ಕಡಿಮೆ
+     • 2 ಪುಟ: Compact + ಬೇಕಿದ್ದರೆ ಅಕ್ಷರ ಸ್ವಲ್ಪ ಚಿಕ್ಕದು (ಕನಿಷ್ಠ 75%) — ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಟ್ಯಾಬ್‌ಗೆ ಮಾತ್ರ
+     ========================================================================= -->
+<script>
+(function installMcqTickAndPageFit() {
+  if (window.__wyTickFit) return;
+  window.__wyTickFit = true;
+
+  var LS_TICK = 'wy_mcq_answer_style', LS_FIT = 'wy_page_fit';
+  var MIN_ZOOM = 0.75;               // ಇದಕ್ಕಿಂತ ಚಿಕ್ಕ ಅಕ್ಷರ ಓದಲು ಕಷ್ಟ
+  var C_EDGE = 6, C_GAP = 3;         // compact: border ಕಾಗದದ ಅಂಚಿನಿಂದ 6mm, ಅಕ್ಷರ border ನಿಂದ 3mm
+  var C_INSET = C_EDGE + C_GAP;
+  var MM = 96 / 25.4;                // 1mm = px
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function tickMode() { var e = document.getElementById('cfg-mcq-answer-style'); return e && e.value === 'tick'; }
+  function fitMode() { var e = document.getElementById('cfg-page-fit'); return e ? e.value : 'normal'; }
+  function fitPages() { var m = /^fit(\d)$/.exec(fitMode()); return m ? +m[1] : 0; }
+
+  // ---------- CSS ----------
+  var css = document.createElement('style');
+  css.id = 'wy-tick-fit-style';
+  css.textContent = [
+    '.wy-tick-box{display:inline-block;width:11px;height:11px;border:1.4px solid #000;border-radius:2px;vertical-align:-1px;margin-right:4px;background:#fff;box-sizing:border-box;}',
+    '.wy-tick-note{font-size:8.8pt;font-weight:700;font-style:italic;margin:0 0 2px 0;}',
+    /* Compact: ಪರದೆಯ ಮೇಲೂ ಅದೇ ಅಂತರ ಕಾಣಲಿ */
+    'body.wy-compact #rendered-paper .board-heading-row-table{margin-top:3px!important;margin-bottom:1px!important;}',
+    'body.wy-compact #rendered-paper .main-roman-section-block{margin-bottom:2px!important;}',
+    'body.wy-compact #rendered-paper .q-indivisible-block{margin-bottom:1px!important;}',
+    'body.wy-compact #rendered-paper .board-q-table-row{margin-bottom:0!important;}',
+    'body.wy-compact #rendered-paper .board-q-text-cell,body.wy-compact #rendered-paper .board-q-num-cell{line-height:1.25!important;}',
+    'body.wy-compact #rendered-paper .answer-writing-space-line{height:19px!important;margin:0!important;}',
+    'body.wy-compact #rendered-paper .answer-lines-container{margin:1px 0 2px 0!important;}',
+    '@media print{',
+    '  body.wy-compact table.print-wrap > thead td, body.wy-compact table.print-wrap > tfoot td{height:' + C_INSET + 'mm!important;}',
+    '  body.wy-compact table.print-wrap > tbody > tr > td{padding:0 ' + C_INSET + 'mm!important;}',
+    '  body.wy-compact #print-page-frame{top:' + C_EDGE + 'mm!important;left:' + C_EDGE + 'mm!important;right:' + C_EDGE + 'mm!important;bottom:' + C_EDGE + 'mm!important;}',
+    '}'
+  ].join('\n');
+  document.head.appendChild(css);
+
+  // ---------- ☑️ MCQ ಟಿಕ್ ಮಾರ್ಕ್ ----------
+  var OPT_RE = /^\s*\(([A-Dಅಆಇಈ])\)\s*/;
+  var ANS_LINE_RE = /^\s*(Answer|ಉತ್ತರ|उत्तर)[^:]{0,20}:\s*_{8,}\s*$/;
+
+  function firstTextNode(el) {
+    var n = el.firstChild;
+    while (n && n.nodeType === 3 && !n.nodeValue.trim()) n = n.nextSibling;
+    return (n && n.nodeType === 3) ? n : null;
+  }
+  // ಒಂದು ಸಾಲಿನಲ್ಲಿ (A)(B)(C)(D) ಆಯ್ಕೆಗಳಿರುವ ಕೋಶಗಳು
+  function optionCells(root) {
+    var out = [];
+    Array.prototype.forEach.call(root.querySelectorAll('td, div'), function (el) {
+      if (el.closest('.no-print')) return;
+      var t = firstTextNode(el);
+      if (!t || !OPT_RE.test(t.nodeValue)) return;
+      var parent = el.parentElement; if (!parent) return;
+      var sibs = Array.prototype.filter.call(parent.children, function (c) { var ft = firstTextNode(c); return ft && OPT_RE.test(ft.nodeValue); });
+      if (sibs.length >= 2) out.push(el);
+    });
+    return out;
+  }
+
+  function applyTick(root) {
+    if (!root || !tickMode()) return;
+    var touchedBlocks = [];
+    optionCells(root).forEach(function (el) {
+      if (el.querySelector(':scope > .wy-tick-box')) return;
+      var box = document.createElement('span');
+      box.className = 'wy-tick-box';
+      el.insertBefore(box, el.firstChild);
+      var blk = el.closest('.q-indivisible-block') || el.parentElement;
+      if (blk && touchedBlocks.indexOf(blk) === -1) touchedBlocks.push(blk);
+    });
+    // MCQ ಕೆಳಗಿನ "ಉತ್ತರ : ______" ಗೆರೆ ತೆಗೆ
+    touchedBlocks.forEach(function (blk) {
+      Array.prototype.forEach.call(blk.querySelectorAll('div, p'), function (d) {
+        if (d.children.length === 0 && ANS_LINE_RE.test(d.textContent)) d.remove();
+      });
+    });
+    // ವಿಭಾಗದ ಶೀರ್ಷಿಕೆಯ ಕೆಳಗೆ ಒಂದು ಸಣ್ಣ ಸೂಚನೆ (ಒಮ್ಮೆ ಮಾತ್ರ)
+    var sec = touchedBlocks.length ? touchedBlocks[0].closest('.main-roman-section-block') : null;
+    if (sec && !sec.querySelector('.wy-tick-note')) {
+      var head = sec.querySelector('.board-heading-row-table');
+      if (head) {
+        var note = document.createElement('div');
+        note.className = 'wy-tick-note';
+        var en = (document.getElementById('cfg-medium') || {}).value;
+        note.textContent = en === 'english_medium' ? '(Put a tick mark ✓ in the box of the correct answer)'
+          : (en === 'bilingual_medium' ? '(Put a tick mark ✓ in the box of the correct answer / ಸರಿಯಾದ ಉತ್ತರದ ಚೌಕದಲ್ಲಿ ✓ ಗುರುತು ಹಾಕಿ)'
+          : '(ಸರಿಯಾದ ಉತ್ತರದ ಚೌಕದಲ್ಲಿ ✓ ಗುರುತು ಹಾಕಿ)');
+        head.parentNode.insertBefore(note, head.nextSibling);
+      }
+    }
+  }
+
+  // ಪತ್ರಿಕೆ ಬದಲಾದಾಗೆಲ್ಲ (ಹೊಸ ಸೆಟ್, Edit, +Line ...) ಮತ್ತೆ ಅನ್ವಯಿಸು
+  var tmr = null, busy = false;
+  var mo = new MutationObserver(function () {
+    if (busy || !tickMode()) return;
+    clearTimeout(tmr);
+    tmr = setTimeout(function () { busy = true; try { applyTick(document.getElementById('rendered-paper')); } catch (e) {} busy = false; }, 120);
+  });
+  function watch() { var r = document.getElementById('rendered-paper'); if (r && !r.__wyTick) { r.__wyTick = true; mo.observe(r, { childList: true, subtree: true }); } }
+  watch(); setTimeout(watch, 1500);
+
+  // ಕೊನೆಯ render ನ arguments ಉಳಿಸಿ — ವಿಧಾನ ಬದಲಾದಾಗ ಮರು-render
+  var lastArgs = null;
+  var prevRender = window.renderFullExamPaperWithCustomHeader;
+  if (typeof prevRender === 'function') {
+    window.renderFullExamPaperWithCustomHeader = function () {
+      lastArgs = arguments;
+      var r = prevRender.apply(this, arguments);
+      busy = true;
+      try { applyTick(document.getElementById('rendered-paper')); } catch (e) {}
+      busy = false;
+      return r;
+    };
+    try { renderFullExamPaperWithCustomHeader = window.renderFullExamPaperWithCustomHeader; } catch (e) {}
+  }
+  function rerender() {
+    var paper = document.getElementById('rendered-paper');
+    if (!paper || !paper.innerHTML.trim()) return;
+    if (!(appState && appState.activeGeneratedQuestions && appState.activeGeneratedQuestions.length)) return;
+    try { window.renderFullExamPaperWithCustomHeader.apply(window, lastArgs || []); } catch (e) {}
+  }
+
+  // ---------- 📄 Compact ----------
+  function syncCompactClass() {
+    var on = fitMode() !== 'normal';
+    document.body.classList.toggle('wy-compact', on);
+  }
+
+  // ---------- 📄 N ಪುಟಗಳಿಗೆ ಹೊಂದಿಸು (print ಮುನ್ನ ಅಳತೆ ಮಾಡಿ zoom) ----------
+  var zoomed = [];
+  function clearZoom() {
+    while (zoomed.length) { var z = zoomed.pop(); z.el.style.zoom = z.old; }
+  }
+  function paperSheets() {
+    var tab = document.getElementById('tab-content-paper');
+    if (!tab || tab.classList.contains('hidden') || tab.offsetParent === null) return [];
+    var paper = document.getElementById('rendered-paper');
+    return paper ? Array.prototype.slice.call(paper.querySelectorAll('.a4-board-sheet, .nk-board-sheet')).filter(function (s) { return !s.parentElement.closest('.a4-board-sheet, .nk-board-sheet'); }) : [];
+  }
+  function measureHeight(sheet, widthPx) {
+    // print ನಲ್ಲಿ ಇರುವಂತೆ: border/padding ಇಲ್ಲ, ಪುಟದ ಅಗಲ
+    var holder = document.createElement('div');
+    holder.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;width:' + widthPx + 'px;';
+    var clone = sheet.cloneNode(true);
+    clone.style.setProperty('border', 'none', 'important');
+    clone.style.setProperty('padding', '0', 'important');
+    clone.style.setProperty('margin', '0', 'important');
+    clone.style.setProperty('max-width', 'none', 'important');
+    clone.style.setProperty('width', '100%', 'important');
+    Array.prototype.forEach.call(clone.querySelectorAll('.no-print, button'), function (b) { b.remove(); });
+    holder.appendChild(clone);
+    document.body.appendChild(holder);
+    var h = clone.getBoundingClientRect().height;
+    holder.remove();
+    return h;
+  }
+  function fitBeforePrint() {
+    clearZoom();
+    syncCompactClass();
+    var n = fitPages();
+    if (!n) return;
+    var sheets = paperSheets();
+    if (!sheets.length) return;
+    var inset = C_INSET;
+    var widthPx = (210 - 2 * inset) * MM;
+    var pageH = (297 - 2 * inset) * MM;
+    var avail = n * pageH * 0.95 - 4;            // ಪ್ರಶ್ನೆ ಮುರಿಯದಂತೆ ಪುಟದ ಕೊನೆಯಲ್ಲಿ ಉಳಿಯುವ ಖಾಲಿ ಜಾಗಕ್ಕೆ ಅವಕಾಶ
+    sheets.forEach(function (sheet) {
+      var h = measureHeight(sheet, widthPx);
+      if (h <= avail) return;
+      // zoom ನಿಂದ ಸಾಲುಗಳು ಮತ್ತೆ ಜೋಡಣೆಯಾಗುತ್ತವೆ → 2 ಬಾರಿ ಅಳತೆ ಮಾಡಿ ಸರಿಪಡಿಸು
+      var z = Math.max(MIN_ZOOM, avail / h);
+      for (var i = 0; i < 4; i++) {
+        var hz = measureHeight(sheet, widthPx / z) * z;
+        if (hz <= avail || z <= MIN_ZOOM) break;
+        z = Math.max(MIN_ZOOM, z * (avail / hz) * 0.995);
+      }
+      zoomed.push({ el: sheet, old: sheet.style.zoom || '' });
+      sheet.style.zoom = String(Math.floor(z * 1000) / 1000);
+      if (z <= MIN_ZOOM + 0.001) {
+        var hz2 = measureHeight(sheet, widthPx / z) * z;
+        if (hz2 > avail && typeof showToast === 'function') {
+          showToast('⚠️ ಪ್ರಶ್ನೆಗಳು ಹೆಚ್ಚಿರುವುದರಿಂದ ' + n + ' ಪುಟಕ್ಕೆ ಪೂರ್ತಿ ಹೊಂದುತ್ತಿಲ್ಲ — ಉತ್ತರದ ಸಾಲು (- Line) ಅಥವಾ ಪ್ರಶ್ನೆಗಳನ್ನು ಕಡಿಮೆ ಮಾಡಿ, ಅಥವಾ "ಕೇವಲ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ" ಆಯ್ಕೆಮಾಡಿ.', 'error');
+        }
+      }
+    });
+  }
+  window.addEventListener('beforeprint', fitBeforePrint);
+  window.addEventListener('afterprint', clearZoom);
+  window.wyFitBeforePrint = fitBeforePrint; window.wyClearFitZoom = clearZoom;
+
+  // ---------- ಆಯ್ಕೆಗಳ ನೆನಪು + ಬದಲಾವಣೆ ----------
+  function initControls() {
+    var t = document.getElementById('cfg-mcq-answer-style');
+    var f = document.getElementById('cfg-page-fit');
+    if (t && !t.__wy) {
+      t.__wy = true;
+      var sv = lsGet(LS_TICK); if (sv === 'tick' || sv === 'line') t.value = sv;
+      t.addEventListener('change', function () { lsSet(LS_TICK, t.value); rerender(); });
+    }
+    if (f && !f.__wy) {
+      f.__wy = true;
+      var fv = lsGet(LS_FIT); if (fv && Array.prototype.some.call(f.options, function (o) { return o.value === fv; })) f.value = fv;
+      f.addEventListener('change', function () {
+        lsSet(LS_FIT, f.value); syncCompactClass();
+        if (typeof showToast === 'function' && fitPages()) showToast('📄 Print ಮಾಡುವಾಗ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ' + fitPages() + ' ಪುಟದಲ್ಲಿ ಬರುವಂತೆ ಹೊಂದಿಸಲಾಗುತ್ತದೆ', 'info');
+      });
+    }
+    syncCompactClass();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initControls); else initControls();
+})();
 </script>
 </body>
 </html>
